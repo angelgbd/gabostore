@@ -213,7 +213,7 @@ test('precio y existencia inválidos se rechazan; una creación compuesta fallid
   assert.equal(revertidos.rows.length, 0);
 });
 
-test('el catálogo público muestra todas las tallas de un artículo disponible y oculta agotados', async () => {
+test('el listado oculta agotados y el detalle público permite consultar sus variantes', async () => {
   const f = await fixture();
   const agotado = await id("insert into public.articulos(nombre,categoria,precio_base) values ('Agotado','X',12) returning id");
   await db.query("insert into public.variantes(articulo_id,talla_medida,existencia) values ($1,'Única',0)", [agotado]);
@@ -221,8 +221,12 @@ test('el catálogo público muestra todas las tallas de un artículo disponible 
     const disponible = await db.query<{ variantes: { existencia: number }[] }>('select * from public.obtener_catalogo($1)', [f.articulo]);
     assert.equal(disponible.rows.length, 1);
     assert.deepEqual(disponible.rows[0]?.variantes.map(v => v.existencia), [5, 0]);
-    const oculto = await db.query('select * from public.obtener_catalogo($1)', [agotado]);
-    assert.equal(oculto.rows.length, 0);
+    const detalleAgotado = await db.query<{variantes:{existencia:number}[]}>('select * from public.obtener_catalogo($1)', [agotado]);
+    assert.equal(detalleAgotado.rows.length, 1);
+    assert.deepEqual(detalleAgotado.rows[0]?.variantes.map(v => v.existencia), [0]);
+    const listado = await db.query<{articulo_id:number}>('select * from public.obtener_catalogo()');
+    assert.equal(listado.rows.some(a => a.articulo_id === agotado), false);
+    assert.equal(listado.rows.some(a => a.articulo_id === f.articulo), true);
     await assert.rejects(db.query('select * from public.clientes'), codigoEsperado('42501'));
     await assert.rejects(db.query('select * from public.pedidos'), codigoEsperado('42501'));
     await assert.rejects(db.query("insert into public.articulos(nombre,categoria,precio_base) values ('Intruso','X',0)"), codigoEsperado('42501'));
