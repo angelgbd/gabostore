@@ -472,6 +472,20 @@ test('pedido público atómico: sin cliente, precio del servidor, sin descuento 
   await conRol('service_role',{},()=>assert.rejects(db.query('select public.registrar_pedido_publico($1,$2::jsonb)',[clave,JSON.stringify([{variante_id:f.variante,cantidad:3}])]),codigoEsperado('55000')));
 });
 
+test('pedido público identifica artículo y variante agotados sin guardar filas parciales', async()=>{
+  const f=await fixture(),clave=crypto.randomUUID();
+  const items=JSON.stringify([{variante_id:f.variante,cantidad:1}]);
+  await conRol('anon',{},async()=>assert.equal((await db.query<{variantes:{existencia:number}[]}>('select * from public.obtener_catalogo($1)',[f.articulo])).rows[0]?.variantes[0]?.existencia,5));
+  await db.query('update public.variantes set existencia=0 where id=$1',[f.variante]);
+  const contar=async(tabla:'pedidos'|'carritos')=>(await db.query<{n:number}>(`select count(*)::int n from public.${tabla}`)).rows[0]!.n;
+  const pedidos=await contar('pedidos'),carritos=await contar('carritos');
+  const registrar=()=>conRol('service_role',{},()=>db.query('select public.registrar_pedido_publico($1,$2::jsonb)',[clave,items]));
+  await assert.rejects(registrar(),(error:unknown)=>error instanceof Error&&'code' in error&&error.code==='22023'&&/Camisa/.test(error.message)&&/variante M/.test(error.message)&&/disponibles: 0/.test(error.message));
+  assert.equal(await contar('pedidos'),pedidos);assert.equal(await contar('carritos'),carritos);
+  await db.query('update public.variantes set existencia=5 where id=$1',[f.variante]);
+  await registrar();assert.equal(await contar('pedidos'),pedidos+1);
+});
+
 test('registro público rechaza datos manipulados y no deja filas parciales; sobre pedido oculta precio', async()=>{
   const f=await fixture();
   const n=()=>db.query<{n:number}>('select count(*)::int n from public.pedidos'); const antes=(await n()).rows[0]!.n;
