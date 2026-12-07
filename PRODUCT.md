@@ -32,9 +32,9 @@ WhatsApp se abre mediante un enlace con texto precargado, enviado manualmente po
 - Un pedido pendiente no registra un pago ni descuenta existencias.
 - El catálogo público oculta precios sobre pedido. Un pedido público puede quedar pendiente; el personal debe confirmar disponibilidad del proveedor para pasarlo a CONFIRMADO. El registro interno conserva su comprobación previa.
 - El personal da de alta y edita artículos, carga fotografías, gestiona variantes/recargos y aplica bajas lógicas y ajustes. Categorías y proveedores se registran y editan, se desactivan y reactivan; sus historiales se conservan. Los pedidos mantienen búsqueda y filtros y confirmación.
-- Cada compra registra un lote de un proveedor, costos, cantidades y artículos nuevos opcionales, y suma existencias atómicamente. La venta directa o desde pedido confirmado exige el importe completo, obtiene precios del servidor, descuenta existencias y conserva detalle e importes inmutables. Registrar una venta no procesa cobros bancarios.
+- Cada compra registra un lote de un proveedor, costos, cantidades y artículos nuevos opcionales, y suma existencias atómicamente. La venta directa o desde pedido confirmado exige el importe completo, obtiene precios del servidor, descuenta existencias y conserva detalle e importes inmutables. El personal puede generar un reporte de ventas por periodo con totales, desglose por método de pago y descarga CSV. Registrar una venta no procesa cobros bancarios.
 - Las cuentas usan Supabase Auth; solo ADMIN administra usuarios y no puede quitar su propio acceso. La autorización SQL verifica el rol y estado actuales de la cuenta para bloquear también JWT anteriores a una baja. Se conserva auditoría privada de operaciones, sin interfaz de bitácora.
-- El Release 1 comprende CU-01,02,03,04,05,06,08 y10. Los cinco estados del pedido se conservan. Apartados, anticipos, envíos, devoluciones y reportes específicos de existencias y lotes siguen fuera de esta entrega; no hay hosting ni checkout/pagos públicos.
+- El Release 1 comprende CU-01,02,03,04,05,06,08,10 y14. Los cinco estados del pedido se conservan. Apartados, anticipos, envíos, devoluciones y reportes específicos de existencias y lotes siguen fuera de esta entrega; no hay hosting ni checkout/pagos públicos.
 
 ## Brand Commitments
 

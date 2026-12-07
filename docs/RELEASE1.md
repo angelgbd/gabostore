@@ -1,6 +1,6 @@
 # Release 1 de GaboStore
 
-Esta entrega incorpora CU-01, CU-02, CU-03, CU-04, CU-05, CU-06, CU-08 y CU-10. La aplicación sigue siendo local, en React/TypeScript y Supabase. El flujo público de pedidos por WhatsApp conserva las decisiones posteriores al documento de visión: sin contacto, registro pendiente al abrir WhatsApp, confirmación del personal y vencimiento de 120 horas.
+Esta entrega incorpora CU-01, CU-02, CU-03, CU-04, CU-05, CU-06, CU-08, CU-10 y CU-14. La aplicación sigue siendo local, en React/TypeScript y Supabase. El flujo público de pedidos por WhatsApp conserva las decisiones posteriores al documento de visión: sin contacto, registro pendiente al abrir WhatsApp, confirmación del personal y vencimiento de 120 horas.
 
 ## Acceso y roles
 
@@ -46,6 +46,10 @@ También se puede abrir un pedido CONFIRMADO y elegir **Registrar venta de este 
 
 La venta exige que el importe pagado coincida exactamente con el total calculado. Un pago incompleto, cambio de precio o insuficiencia de stock se rechaza sin descontar cantidades. Registro y salida de inventario son atómicos; dos ventas concurrentes no pueden consumir las mismas unidades. Los reintentos recuperan la misma venta y el comprobante sobrevive a una recarga. El historial es inmutable y las ventas concretadas no se cancelan. El sistema registra un pago recibido y confirmado manualmente; no cobra tarjetas, verifica transferencias bancarias ni procesa reembolsos.
 
+## CU-14 · Generar reporte de ventas
+
+En **Gestión → Reporte de ventas**, seleccionar fechas inicial y final y pulsar **Generar reporte**. Por omisión se ofrece el mes actual; las fechas abarcan días completos en la zona horaria de Hermosillo y el periodo máximo es de 366 días. El reporte contiene ventas registradas, importe total, unidades, ticket promedio, totales por método de pago y detalle de cada venta. **Descargar CSV** exporta el mismo periodo, su resumen y sus registros. El reporte consulta operaciones ya concretadas; no incluye pedidos pendientes ni modifica ventas, pagos o existencias. ADMIN y EMPLEADO pueden consultarlo.
+
 ## Pruebas y datos de demostración
 
 ```powershell
@@ -68,4 +72,4 @@ Al editar, consultar un comprobante o guardar, el foco y la vista se trasladan a
 
 ## Fuera de esta entrega
 
-Los reportes específicos de existencias/lotes, apartados, anticipos, devolución, logística y gestión completa de pedidos corresponden al Release 2. Se conserva la funcionalidad de pedidos ya desarrollada, sin añadir esos procesos. No hay publicación en hosting ni pasarela de pagos.
+Los reportes específicos de existencias/lotes, apartados, anticipos, devolución, logística y gestión completa de pedidos corresponden al Release 2. El reporte de ventas CU-14 es parte de este Release 1. Se conserva la funcionalidad de pedidos ya desarrollada, sin añadir esos procesos. No hay publicación en hosting ni pasarela de pagos.

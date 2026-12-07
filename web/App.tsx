@@ -51,7 +51,7 @@ export function App() {
   }, []);
   useEffect(() => {
     if (ruta !== '/') window.scrollTo(0, 0);
-    document.title = `GaboStore · ${ruta.startsWith('/gestion/') ? 'Gestión' : ruta === '/pedidos' ? 'Pedidos' : ruta === '/productos/nuevo' ? 'Nuevo producto' : ruta.startsWith('/productos/') ? 'Editar producto' : ruta === '/solicitud' ? 'Mi pedido' : ruta === '/mensaje' ? 'Mensaje de WhatsApp' : ruta === '/personal' ? 'Acceso del personal' : ruta === '/carrito' ? 'Carrito' : ruta === '/confirmar' ? 'Revisar pedido' : ruta.startsWith('/pedido/') ? 'Pedido registrado' : ruta.startsWith('/articulo/') ? 'Detalle del artículo' : 'Catálogo'}`;
+    document.title = `GaboStore · ${ruta === '/gestion/reportes/ventas' ? 'Reporte de ventas' : ruta.startsWith('/gestion/') ? 'Gestión' : ruta === '/pedidos' ? 'Pedidos' : ruta === '/productos/nuevo' ? 'Nuevo producto' : ruta.startsWith('/productos/') ? 'Editar producto' : ruta === '/solicitud' ? 'Mi pedido' : ruta === '/mensaje' ? 'Mensaje de WhatsApp' : ruta === '/personal' ? 'Acceso del personal' : ruta === '/carrito' ? 'Carrito' : ruta === '/confirmar' ? 'Revisar pedido' : ruta.startsWith('/pedido/') ? 'Pedido registrado' : ruta.startsWith('/articulo/') ? 'Detalle del artículo' : 'Catálogo'}`;
   }, [ruta]);
   useEffect(() => {
     if (ruta === '/' && !cargando && !sesion.iniciando) window.scrollTo(0, posicionCatalogo.current);

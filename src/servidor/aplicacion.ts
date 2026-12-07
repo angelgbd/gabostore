@@ -176,6 +176,13 @@ export function crearServidor(opciones: OpcionesServidor) {
         const articulo = ruta.pathname.match(/^\/api\/(?:personal\/)?catalogo\/(\d+)$/);
         if (metodo === 'GET' && articulo) return json(respuesta, await negocio.catalogo.detalle(Number(articulo[1]), personal));
         if (personal) {
+          if (ruta.pathname === '/api/personal/reportes/ventas') {
+            if (metodo !== 'GET') throw new ErrorHTTP(405, 'El reporte de ventas se consulta con GET.');
+            return json(respuesta, await negocio.reporteVentas.generar(
+              ruta.searchParams.get('desde') ?? '',
+              ruta.searchParams.get('hasta') ?? '',
+            ));
+          }
           const ventaPedido=ruta.pathname.match(/^\/api\/personal\/ventas\/pedido\/(\d+)$/);
           const ventaRuta=ruta.pathname.match(/^\/api\/personal\/ventas(?:\/(\d+))?$/);
           if(ventaPedido||ventaRuta){const control=negocio.ventas;
