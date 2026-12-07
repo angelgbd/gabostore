@@ -30,6 +30,7 @@ export function leerSolicitud(almacenada: string | null): SolicitudConsulta {
 export function seleccionarConsulta(items: SeleccionConsulta[], articulo: ArticuloCatalogo, varianteId: number, cantidad: number): SeleccionConsulta[] {
   const variante = articulo.variantes.find(v => v.id === varianteId);
   if (!variante || articulo.activo===false || variante.activo===false || !cantidadValida(cantidad)) throw new Error('Selecciona una variante y una cantidad entera positiva.');
+  if (articulo.sobrePedido) throw new Error('Los artículos sobre pedido deben consultarse con el personal de GaboStore.');
   const anterior = items.find(i => i.varianteId === varianteId);
   const suma = (anterior?.cantidad ?? 0) + cantidad;
   if (!cantidadValida(suma)) throw new Error('La cantidad es demasiado grande.');
@@ -42,6 +43,7 @@ export function resumirConsulta(items: SeleccionConsulta[], articulos: ArticuloC
     const articulo = articulos.find(a => a.id === item.articuloId);
     const variante = articulo?.variantes.find(v => v.id === item.varianteId);
     const problema = !articulo || !variante || articulo.activo===false || variante.activo===false ? 'Este artículo o variante ya no está disponible. Quítalo de la solicitud.'
+      : articulo.sobrePedido ? 'Los artículos sobre pedido deben consultarse con el personal de GaboStore.'
       : !cantidadValida(item.cantidad) ? 'La cantidad debe ser un entero positivo.'
       : !articulo.sobrePedido && item.cantidad > variante.existencia ? `Ahora hay ${variante.existencia} unidades disponibles. Ajusta la cantidad.` : '';
     return { ...item, nombre: articulo?.nombre ?? 'Artículo no disponible', categoria: articulo?.categoria ?? '',

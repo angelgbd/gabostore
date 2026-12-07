@@ -4,7 +4,7 @@ import { extname, resolve, sep } from 'node:path';
 import { crearCapaDatos } from '../index.js';
 import { crearClienteSupabase, type ClienteSupabase } from '../supabase.js';
 import { crearCapaNegocio, ErrorNegocio } from '../negocio/index.js';
-import { ErrorDatos } from '../errors.js';
+import { ErrorDatos, esErrorDeConexion } from '../errors.js';
 import { numeroWhatsApp } from '../negocio/SolicitudConsulta.js';
 import { limiteFotografia, extensionesFotografia } from '../fotografias.js';
 import type { ArticuloNuevo, CambiosArticulo, EstadoPedido } from '../models.js';
@@ -111,8 +111,10 @@ export function crearServidor(opciones: OpcionesServidor) {
     respuesta.setHeader('X-Content-Type-Options', 'nosniff');
     respuesta.setHeader('Referrer-Policy', 'no-referrer');
     respuesta.setHeader('Content-Security-Policy', `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data: blob:; connect-src 'self' ${new URL(opciones.url).origin}; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`);
+    let rutaApi = '';
     try {
       const ruta = new URL(peticion.url ?? '/', 'http://localhost');
+      rutaApi = ruta.pathname;
       const metodo = peticion.method ?? 'GET';
       if (ruta.pathname.startsWith('/api/')) {
         if (metodo === 'GET' && ruta.pathname === '/api/config') {
@@ -296,6 +298,12 @@ export function crearServidor(opciones: OpcionesServidor) {
       let estado = 500;
       let mensaje = 'No fue posible completar la operación. Intenta nuevamente.';
       if (error instanceof ErrorHTTP) { estado = error.estado; mensaje = error.message; }
+      else if (esErrorDeConexion(error)) {
+        estado = 503;
+        mensaje = rutaApi.startsWith('/api/catalogo')
+          ? 'El catálogo no está disponible temporalmente. Revisa tu conexión e intenta nuevamente.'
+          : 'No fue posible conectar con el servicio. Intenta nuevamente.';
+      }
       else if (error instanceof ErrorNegocio || error instanceof ErrorDatos) {
         estado = error.codigo === 'NO_ENCONTRADO' || error.codigo === 'P0002' ? 404
           : ['CONFLICTO', 'SIN_EXISTENCIA', '55000'].includes(error.codigo) ? 409

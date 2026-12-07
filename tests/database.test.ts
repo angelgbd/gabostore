@@ -77,6 +77,21 @@ test('venta desde pedido confirmado conserva sus importes y solo se concreta una
  });
 });
 
+test('venta sobre pedido exige confirmación del proveedor también en el RPC y rechaza confirmaciones NULL',async()=>{
+ const f=await fixture();
+ await db.query('update public.articulos set sobre_pedido=true where id=$1',[f.articulo]);
+ const items=JSON.stringify([{varianteId:f.variante,cantidad:1}]);
+ await conRol('authenticated',personal,async()=>{
+  await assert.rejects(db.query("select public.registrar_venta($1,null,$2::jsonb,149.90,'EFECTIVO','{}'::bigint[])",[crypto.randomUUID(),items]),codigoEsperado('22023'));
+  await assert.rejects(db.query("select public.registrar_venta($1,null,$2::jsonb,149.90,'EFECTIVO',array[null]::bigint[])",[crypto.randomUUID(),items]),codigoEsperado('22023'));
+  assert.equal((await db.query<{existencia:number}>('select existencia from public.variantes where id=$1',[f.variante])).rows[0]?.existencia,5);
+  await assert.rejects(db.query("select private.registrar_venta($1,null,$2::jsonb,149.90,'EFECTIVO',array[$3]::bigint[])",[crypto.randomUUID(),items,f.variante]),codigoEsperado('42501'));
+  const venta=await id("select public.registrar_venta($1,null,$2::jsonb,149.90,'EFECTIVO',array[$3]::bigint[]) id",[crypto.randomUUID(),items,f.variante]);
+  assert.equal((await db.query<{total:string}>('select total from public.ventas where id=$1',[venta])).rows[0]?.total,'149.90');
+  assert.equal((await db.query<{existencia:number}>('select existencia from public.variantes where id=$1',[f.variante])).rows[0]?.existencia,4);
+ });
+});
+
 test('compra atómica: lote de un proveedor, artículos nuevos, stock y reintento sin duplicar',async()=>{
  const f=await fixture(),proveedor=await id("insert into public.proveedores(nombre,telefono) values('Compra DEMO','6621234567') returning id");
  const categoria=(await db.query<{categoria_id:number}>('select categoria_id from public.articulos where id=$1',[f.articulo])).rows[0]!.categoria_id;
@@ -490,7 +505,7 @@ test('pedido público identifica artículo y variante agotados sin guardar filas
   await registrar();assert.equal(await contar('pedidos'),pedidos+1);
 });
 
-test('registro público rechaza datos manipulados y no deja filas parciales; sobre pedido oculta precio', async()=>{
+test('registro público rechaza datos manipulados y artículos sobre pedido sin dejar filas parciales', async()=>{
   const f=await fixture();
   const n=()=>db.query<{n:number}>('select count(*)::int n from public.pedidos'); const antes=(await n()).rows[0]!.n;
   for(const items of [[],[{variante_id:f.variante,cantidad:0}],[{variante_id:f.variante,cantidad:6}],[{variante_id:f.variante,cantidad:1,precio_unitario:0}], [{variante_id:f.variante,cantidad:1},{variante_id:f.variante,cantidad:1}]]) {
@@ -498,9 +513,12 @@ test('registro público rechaza datos manipulados y no deja filas parciales; sob
   }
   assert.equal((await n()).rows[0]?.n,antes);
   await db.query('update public.articulos set sobre_pedido=true,precio_base=999 where id=$1',[f.articulo]);
-  const resultado=await conRol('service_role',{},()=>db.query<{r:{id:number;items:{precioUnitario:null;sobrePedido:boolean}[]}}>('select public.registrar_pedido_publico($1,$2::jsonb) r',[crypto.randomUUID(),JSON.stringify([{variante_id:f.variante,cantidad:20}])]));
-  assert.equal(resultado.rows[0]?.r.items[0]?.precioUnitario,null); assert.equal(resultado.rows[0]?.r.items[0]?.sobrePedido,true);
-  assert.equal((await db.query<{precio_unitario:number}>('select precio_unitario from public.items_pedido where pedido_id=$1',[resultado.rows[0]!.r.id])).rows[0]?.precio_unitario,'999.00');
+  const carritosAntes=(await db.query<{n:number}>('select count(*)::int n from public.carritos')).rows[0]!.n;
+  const catalogo=await conRol('anon',{},()=>db.query<{precio_base:number|null}>('select * from public.obtener_catalogo($1)',[f.articulo]));
+  assert.equal(catalogo.rows[0]?.precio_base,null);
+  await assert.rejects(conRol('service_role',{},()=>db.query('select public.registrar_pedido_publico($1,$2::jsonb) r',[crypto.randomUUID(),JSON.stringify([{variante_id:f.variante,cantidad:1}])])),codigoEsperado('22023'));
+  assert.equal((await n()).rows[0]?.n,antes);
+  assert.equal((await db.query<{n:number}>('select count(*)::int n from public.carritos')).rows[0]?.n,carritosAntes);
 });
 
 

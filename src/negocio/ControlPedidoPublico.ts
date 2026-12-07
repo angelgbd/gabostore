@@ -23,6 +23,7 @@ export class ControlPedidoPublico {
       variantes.add(item.varianteId);
     }
     const datos = await this.pedidos.registrarPublico(solicitud);
+    if (datos.items.some(item => item.sobrePedido)) throw new ErrorNegocio('Los artículos sobre pedido deben consultarse con el personal de GaboStore.');
     const centavos = datos.items.reduce((s, i) => s + (i.precioUnitario === null ? 0 : Math.round(i.precioUnitario * 100) * i.cantidad), 0);
     if (!Number.isSafeInteger(centavos)) throw new ErrorNegocio('El total supera el importe permitido.');
     const texto = generarMensajeConsulta({ items: [] }, { items: datos.items, subtotal: centavos / 100,

@@ -20,8 +20,7 @@ test('control público valida selección y genera mensaje del recibo del servido
   const r=await control.registrar({claveSolicitud:clave,items:[{varianteId:2,cantidad:2}]});
   assert.match(r.mensaje,/Pedido #20/); assert.match(r.mensaje,/200\.00/); assert.doesNotMatch(r.mensaje,/Correo:/); assert.equal('items' in r,false);
   const especial = new ControlPedidoPublico({registrarPublico: async()=>({...registro,items:[{...linea,precioUnitario:null,sobrePedido:true}]})});
-  const e=await especial.registrar({claveSolicitud:clave,items:[{varianteId:2,cantidad:2}]});
-  assert.match(e.mensaje,/Total parcial/); assert.match(e.mensaje,/Precio y disponibilidad por confirmar/); assert.doesNotMatch(e.mensaje,/100\.00/);
+  await assert.rejects(especial.registrar({claveSolicitud:clave,items:[{varianteId:2,cantidad:2}]}),/deben consultarse con el personal/);
 });
 
 test('recarga conserva clave y recibo; cambiar artículos genera una nueva solicitud', () => {
@@ -31,17 +30,26 @@ test('recarga conserva clave y recibo; cambiar artículos genera una nueva solic
   assert.equal(restaurarIntento('{roto',items).registro,null);
 });
 
-async function conServidor(ejecutar:(base:string,entradas:unknown[])=>Promise<void>, configurado=true) {
+async function conServidor(ejecutar:(base:string,entradas:unknown[])=>Promise<void>, configurado=true,
+  simulacion?:'08006'|'fetch-failed'|'guardar-08006'|'catalogo-vacio') {
   const entradas: unknown[]=[];
   const cliente = () => createClient<Database>('https://prueba.supabase.co','sb_secret_solo_servidor',{
     auth:{persistSession:false,autoRefreshToken:false},global:{fetch:async(entrada,opciones)=>{
       const url=new URL(String(entrada));
-      if(url.pathname.endsWith('/rpc/registrar_pedido_publico')) { entradas.push(JSON.parse(String(opciones?.body)));return Response.json(registro); }
+      if(url.pathname.endsWith('/rpc/obtener_catalogo')) {
+        if(simulacion==='08006') return Response.json({code:'08006',message:'connection failure',details:'host=private.example'}, {status:503});
+        if(simulacion==='fetch-failed') throw new TypeError('fetch failed');
+        if(simulacion==='catalogo-vacio') return Response.json([]);
+      }
+      if(url.pathname.endsWith('/rpc/registrar_pedido_publico')) {
+        if(simulacion==='guardar-08006') return Response.json({code:'08006',message:'connection failure',details:'host=private.example'}, {status:503});
+        entradas.push(JSON.parse(String(opciones?.body)));return Response.json(registro);
+      }
       throw new Error('Petición inesperada: '+url.pathname);
     }},
   });
   const servidor=crearServidor({url:'https://prueba.supabase.co',clavePublica:'sb_publishable_prueba',carpetaWeb:'web-dist',
-    ...(configurado?{whatsappNumero:'526621234567',conectarServidor:cliente}:{})});
+    conectar:cliente,...(configurado?{whatsappNumero:'526621234567',conectarServidor:cliente}:{})});
   await new Promise<void>(r=>servidor.listen(0,'127.0.0.1',r)); const dir=servidor.address(); assert.ok(dir&&typeof dir==='object');
   try {await ejecutar(`http://127.0.0.1:${dir.port}/api/`,entradas);}finally{await new Promise<void>(r=>servidor.close(()=>r()));}
 }
@@ -65,4 +73,28 @@ test('sin configuración no registra; la API limita intentos por dirección',asy
     for(let i=0;i<10;i++) assert.equal((await enviar(base,{})).status,400);
     assert.equal((await enviar(base,{})).status,429);assert.equal(entradas.length,0);
   });
+
+test('catálogo con error 08006 devuelve un aviso claro sin detalles técnicos',async()=>conServidor(async(base)=>{
+  const respuesta=await fetch(base+'catalogo');const datos=await respuesta.json() as {error:string};
+  assert.equal(respuesta.status,503);assert.match(datos.error,/catálogo no está disponible temporalmente/i);
+  assert.doesNotMatch(datos.error,/08006|connection failure|private\.example/i);
+},true,'08006'));
+
+test('catálogo con fallo de red fetch failed devuelve un aviso claro',async()=>conServidor(async(base)=>{
+  const respuesta=await fetch(base+'catalogo');const datos=await respuesta.json() as {error:string};
+  assert.equal(respuesta.status,503);assert.match(datos.error,/catálogo no está disponible temporalmente/i);
+  assert.doesNotMatch(datos.error,/fetch failed|private\.example/i);
+},true,'fetch-failed'));
+
+test('fallo de base de datos al guardar devuelve aviso amigable sin registro confirmado',async()=>conServidor(async(base,entradas)=>{
+  const respuesta=await enviar(base,{claveSolicitud:clave,items:[{varianteId:2,cantidad:1}]});
+  const datos=await respuesta.json() as {error:string};
+  assert.equal(respuesta.status,503);assert.match(datos.error,/no fue posible conectar/i);
+  assert.doesNotMatch(datos.error,/08006|connection failure|private\.example/i);assert.equal(entradas.length,0);
+},true,'guardar-08006'));
+
+test('catálogo vacío simulado devuelve una lista vacía',async()=>conServidor(async(base)=>{
+  const respuesta=await fetch(base+'catalogo');
+  assert.equal(respuesta.status,200);assert.deepEqual(await respuesta.json(),[]);
+},true,'catalogo-vacio'));
 });

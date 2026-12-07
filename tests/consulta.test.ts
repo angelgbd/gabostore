@@ -21,13 +21,13 @@ test('resuelve precios actuales en centavos y detecta cambios de existencia o va
   assert.equal(resumirConsulta(items, [{ ...articulo, variantes: [{ id: 2, tallaMedida: 'M', existencia: 1 }] }]).problemas.length, 1);
   assert.equal(resumirConsulta(items, []).problemas.length, 1);
 });
-test('un artículo sobre pedido nunca revela precio público ni se suma como precio cero', () => {
+test('el artículo sobre pedido no se agrega a la consulta pública y conserva el precio oculto', () => {
   const especial = { ...articulo, sobrePedido: true, precioBase: 999, variantes: [{ id: 2, tallaMedida: 'M', existencia: 0 }] };
-  const solicitud = { items: seleccionarConsulta([], especial, 2, 1) };
-  const resumen = resumirConsulta(solicitud.items, [especial]);
-  const mensaje = generarMensajeConsulta(solicitud, resumen);
-  assert.equal(resumen.parcial, true); assert.equal(resumen.items[0]?.precioUnitario, null);
-  assert.match(mensaje, /Total parcial estimado/); assert.match(mensaje, /Precio y disponibilidad por confirmar/); assert.doesNotMatch(mensaje, /999/);
+  assert.throws(() => seleccionarConsulta([], especial, 2, 1), /deben consultarse con el personal/);
+  const resumen = resumirConsulta([{ articuloId: especial.id, varianteId: 2, cantidad: 1 }], [especial]);
+  assert.equal(resumen.items[0]?.precioUnitario, null);
+  assert.match(resumen.problemas[0] ?? '', /deben consultarse con el personal/);
+  assert.throws(() => generarMensajeConsulta({ items: [] }, resumen), /Revisa los artículos señalados/);
 });
 test('valida carrito vacío y problemas antes de generar el texto', () => {
   const items = [{ articuloId: 1, varianteId: 2, cantidad: 1 }];
