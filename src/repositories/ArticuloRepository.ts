@@ -2,8 +2,15 @@ import type { ClienteSupabase } from '../supabase.js';
 import type { Articulo, ArticuloNuevo, CambiosArticulo, Variante, VarianteNueva } from '../models.js';
 import { comprobarError, requerido, ErrorDatos } from '../errors.js';
 import { convertirArticulo, convertirCatalogo, convertirVariante } from '../mappers.js';
-import { identificador, entero, importe, texto, paginacion } from '../validation.js';
+import { identificador, entero, importe, importePositivo, texto, textoHasta, paginacion } from '../validation.js';
 import { validarFotografia, extensionesFotografia } from '../fotografias.js';
+
+function comprobarErrorNombreDuplicado(error: Parameters<typeof comprobarError>[0]): void {
+  if (error?.code === '23505' && `${error.message} ${error.details ?? ''}`.includes('articulos_nombre_normalizado_idx')) {
+    throw new ErrorDatos('Ya existe un artículo con ese nombre.', 'CONFLICTO');
+  }
+  comprobarError(error);
+}
 
 export class ArticuloRepository {
   constructor(private readonly db: ClienteSupabase) {}
@@ -46,26 +53,29 @@ export class ArticuloRepository {
   }
 
   async crear(datos: ArticuloNuevo): Promise<Articulo> {
-    importe(datos.precioBase);
+    importePositivo(datos.precioBase);
+    if (!Array.isArray(datos.variantes) || datos.variantes.length === 0) {
+      throw new ErrorDatos('Agrega al menos una variante; utiliza Única si no tiene talla o medida.', 'VALIDACION');
+    }
     const variantes = (datos.variantes ?? []).map(v => {
       entero(v.existencia, 0, 'existencia');
       return { talla_medida: texto(v.tallaMedida, 'tallaMedida'), existencia: v.existencia };
     });
     const { data, error } = await this.db.rpc('crear_articulo', {
-      p_nombre: texto(datos.nombre, 'nombre'), p_categoria: texto(datos.categoria, 'categoria'),
+      p_nombre: textoHasta(datos.nombre, 'Nombre', 120), p_categoria: texto(datos.categoria, 'categoria'),
       p_precio_base: datos.precioBase, p_fotografia: datos.fotografia ?? '',
       p_sobre_pedido: datos.sobrePedido ?? false, p_variantes: variantes,
     });
-    comprobarError(error);
+    comprobarErrorNombreDuplicado(error);
     return requerido(await this.obtenerPorId(requerido(data, 'No se obtuvo el artículo creado.')), 'No se encontró el artículo creado.');
   }
 
   async actualizar(id: number, cambios: CambiosArticulo): Promise<Articulo> {
     identificador(id);
-    if (cambios.precioBase !== undefined) importe(cambios.precioBase);
+    if (cambios.precioBase !== undefined) importePositivo(cambios.precioBase);
     const valores = {
       ...(cambios.activo !== undefined ? {activo:cambios.activo} : {}),
-      ...(cambios.nombre !== undefined ? { nombre: texto(cambios.nombre, 'nombre') } : {}),
+      ...(cambios.nombre !== undefined ? { nombre: textoHasta(cambios.nombre, 'Nombre', 120) } : {}),
       ...(cambios.categoria !== undefined ? { categoria: texto(cambios.categoria, 'categoria') } : {}),
       ...(cambios.precioBase !== undefined ? { precio_base: cambios.precioBase } : {}),
       ...(cambios.fotografia !== undefined ? { fotografia: cambios.fotografia } : {}),
@@ -73,7 +83,7 @@ export class ArticuloRepository {
     };
     if (Object.keys(valores).length) {
       const { error } = await this.db.from('articulos').update(valores).eq('id', id).select('id').single();
-      comprobarError(error);
+      comprobarErrorNombreDuplicado(error);
     }
     return requerido(await this.obtenerPorId(id), 'El artículo no existe o no es accesible.');
   }

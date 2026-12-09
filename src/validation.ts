@@ -20,9 +20,22 @@ export function importe(valor: number): void {
   }
 }
 
+export function importePositivo(valor: number, campo = 'El precio base'): void {
+  importe(valor);
+  if (valor <= 0) throw new ErrorDatos(`${campo} debe ser mayor que cero.`, 'VALIDACION');
+}
+
 export function texto(valor: string, campo: string): string {
   if (!valor.trim()) throw new ErrorDatos(`${campo} no puede estar vacío.`, 'VALIDACION');
   return valor.trim();
+}
+
+export function textoHasta(valor: string, campo: string, maximo: number): string {
+  const normalizado = texto(valor, campo);
+  if (normalizado.length > maximo) {
+    throw new ErrorDatos(`${campo} admite hasta ${maximo} caracteres.`, 'VALIDACION');
+  }
+  return normalizado;
 }
 
 export function paginacion(limite: number, desde: number): void {

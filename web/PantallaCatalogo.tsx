@@ -1,6 +1,7 @@
 import type { ArticuloCatalogo } from '../src/negocio/ControlCatalogo.js';
 import { dinero, Fotografia, nombreArticulo } from './componentes.js';
 import { Icono } from './Icono.js';
+import { filtrarArticulos } from '../src/consultaCatalogo.js';
 
 export function PantallaCatalogo({ articulos, busqueda, categoria, setBusqueda, setCategoria, nuevoPedido = false, personal = false }: {
   articulos: ArticuloCatalogo[]; busqueda: string; categoria: string;
@@ -9,9 +10,7 @@ export function PantallaCatalogo({ articulos, busqueda, categoria, setBusqueda, 
   personal?: boolean;
 }) {
   const categorias = ['Todas', ...new Set(articulos.map(a => a.categoria))];
-  const consulta = busqueda.trim().toLocaleLowerCase('es');
-  const visibles = articulos.filter(a => (categoria === 'Todas' || a.categoria === categoria)
-    && `${a.nombre} ${a.categoria}`.toLocaleLowerCase('es').includes(consulta));
+  const visibles = filtrarArticulos(articulos, busqueda, categoria);
   return <>
     <div className="titulo-pagina titulo-catalogo-personal"><div className="titulo-catalogo"><h1>Catálogo</h1><span className="contador">{visibles.length} {visibles.length === 1 ? 'artículo' : 'artículos'}</span></div>{personal && <div className="acciones-catalogo"><a className="boton secundario" href="#/productos/nuevo">Nuevo producto</a>{nuevoPedido && <a className="boton" href="#/carrito">Nuevo pedido</a>}</div>}</div>
     <label className="busqueda"><span className="sr-only">Buscar artículos</span><Icono nombre="buscar" tamano={18}/><input type="search" placeholder="Buscar artículos…" value={busqueda} onChange={e => setBusqueda(e.target.value)} /></label>

@@ -29,7 +29,8 @@ test('alta normaliza ficha y requiere variantes únicas con existencias enteras 
   const f = escenario();
   for (const cambio of [{ variantes: [] }, { variantes: [{ tallaMedida: 'M', existencia: -1 }] },
     { variantes: [{ tallaMedida: ' M ', existencia: 1 }, { tallaMedida: 'm', existencia: 2 }] },
-    { precioBase: -1 }, { nombre: ' ' }, { variantes: [{ tallaMedida: 'M', existencia: 1.5 }] }]) {
+    { precioBase: -1 }, { precioBase: 0 }, { nombre: ' ' }, { nombre: 'x'.repeat(121) },
+    { variantes: [{ tallaMedida: 'M', existencia: 1.5 }] }]) {
     await assert.rejects(f.control.crear({ ...f.nuevo, ...cambio }));
   }
   assert.equal(f.escrituras(), 0);
@@ -38,11 +39,21 @@ test('alta normaliza ficha y requiere variantes únicas con existencias enteras 
   assert.equal(creado.precioBase, 120.25); assert.equal(creado.existenciaTotal, 0);
 });
 
+test('caso de artículo con varias variantes', async () => {
+  const f = escenario();
+  const creado = await f.control.crear({ ...f.nuevo, nombre: 'Gorra con tallas', variantes: [
+    { tallaMedida: 'M', existencia: 2 }, { tallaMedida: 'L', existencia: 4 },
+  ] });
+  assert.deepEqual(creado.variantes.map(v => [v.tallaMedida, v.existencia]), [['M', 2], ['L', 4]]);
+});
+
 test('edición y ajustes comprueban asociación y no permiten stock negativo', async () => {
   const f = escenario();
   const editado = await f.control.actualizar(1, { precioBase: 150, sobrePedido: true });
   assert.equal(editado.precioBase, 150); assert.equal(editado.sobrePedido, true);
   await assert.rejects(f.control.actualizar(1, { fotografia: 'javascript:alert(1)' }));
+  await assert.rejects(f.control.actualizar(1, { precioBase: 0 }));
+  await assert.rejects(f.control.actualizar(1, { nombre: 'x'.repeat(121) }));
   await assert.rejects(f.control.ajustarExistencia(1, 99, 1));
   await assert.rejects(f.control.ajustarExistencia(1, 2, 0));
   await assert.rejects(f.control.ajustarExistencia(1, 2, -4));

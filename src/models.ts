@@ -58,6 +58,7 @@ export interface Pedido {
   fechaCreacion: string;
   origen: 'PERSONAL' | 'PUBLICO';
   venceEn: string | null;
+  existenciasReservadas?: boolean;
   items: ItemCarrito[];
 }
 

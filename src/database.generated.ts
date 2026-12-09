@@ -417,6 +417,7 @@ export type Database = {
           correo_cliente: string | null
           creado_por: string | null
           estado: Database["public"]["Enums"]["estado_pedido"]
+          existencias_reservadas: boolean
           fecha_creacion: string
           id: number
           origen: string
@@ -430,6 +431,7 @@ export type Database = {
           correo_cliente?: string | null
           creado_por?: string | null
           estado?: Database["public"]["Enums"]["estado_pedido"]
+          existencias_reservadas?: boolean
           fecha_creacion?: string
           id?: never
           origen?: string
@@ -443,6 +445,7 @@ export type Database = {
           correo_cliente?: string | null
           creado_por?: string | null
           estado?: Database["public"]["Enums"]["estado_pedido"]
+          existencias_reservadas?: boolean
           fecha_creacion?: string
           id?: never
           origen?: string
@@ -543,6 +546,7 @@ export type Database = {
           importe_pagado: number
           metodo_pago: string
           pedido_id: number | null
+          referencia_pago: string
           solicitud: Json
           total: number
         }
@@ -554,6 +558,7 @@ export type Database = {
           importe_pagado: number
           metodo_pago: string
           pedido_id?: number | null
+          referencia_pago?: string
           solicitud: Json
           total: number
         }
@@ -565,6 +570,7 @@ export type Database = {
           importe_pagado?: number
           metodo_pago?: string
           pedido_id?: number | null
+          referencia_pago?: string
           solicitud?: Json
           total?: number
         }
@@ -705,11 +711,22 @@ export type Database = {
       registrar_venta: {
         Args: {
           p_clave: string
+          p_confirmaciones: number[]
+          p_importe: number
+          p_items: Json
+          p_metodo: string
+          p_pedido_id: number | null
+          p_referencia_pago: string
+        }
+        Returns: number
+      } | {
+        Args: {
+          p_clave: string
           p_confirmaciones?: number[]
           p_importe: number
           p_items: Json
           p_metodo: string
-          p_pedido_id: number
+          p_pedido_id: number | null
         }
         Returns: number
       }

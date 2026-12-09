@@ -73,9 +73,16 @@ export class ControlCatalogo {
   private validarFicha(datos: CambiosArticulo): CambiosArticulo {
     const ficha: CambiosArticulo = {};
     if(datos.activo!==undefined){if(typeof datos.activo!=='boolean')throw new ErrorNegocio('Estado del artículo inválido.');ficha.activo=datos.activo;}
-    if (datos.nombre !== undefined) ficha.nombre = texto(datos.nombre, 'Nombre');
+    if (datos.nombre !== undefined) {
+      ficha.nombre = texto(datos.nombre, 'Nombre');
+      if (ficha.nombre.length > 120) throw new ErrorNegocio('El nombre admite hasta 120 caracteres.');
+    }
     if (datos.categoria !== undefined) ficha.categoria = texto(datos.categoria, 'Categoría');
-    if (datos.precioBase !== undefined) { importe(datos.precioBase); ficha.precioBase = datos.precioBase; }
+    if (datos.precioBase !== undefined) {
+      importe(datos.precioBase);
+      if (datos.precioBase <= 0) throw new ErrorNegocio('El precio base debe ser mayor que cero.');
+      ficha.precioBase = datos.precioBase;
+    }
     if (datos.sobrePedido !== undefined) {
       if (typeof datos.sobrePedido !== 'boolean') throw new ErrorNegocio('Sobre pedido debe ser verdadero o falso.');
       ficha.sobrePedido = datos.sobrePedido;

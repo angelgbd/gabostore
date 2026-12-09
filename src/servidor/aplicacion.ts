@@ -15,6 +15,7 @@ import { UsuarioRepository } from '../repositories/UsuarioRepository.js';
 import type {RegistroMaestro} from '../negocio/ControlMaestros.js';
 import type {CompraNueva} from '../negocio/ControlCompras.js';
 import type {VentaNueva} from '../negocio/ControlVentas.js';
+import type {FiltrosVentas} from '../negocio/FiltrosVentas.js';
 
 export interface OpcionesServidor {
   url: string;
@@ -33,6 +34,27 @@ class ErrorHTTP extends Error {
 function numero(valor: unknown): number {
   if (typeof valor !== 'number' || !Number.isSafeInteger(valor) || valor < 1) throw new ErrorHTTP(400, 'El identificador o cantidad no es válido.');
   return valor;
+}
+
+function filtrosVentas(parametros: URLSearchParams): FiltrosVentas {
+  const importe = (nombre: string) => {
+    const valor = parametros.get(nombre);
+    if (valor === null || valor === '') return undefined;
+    const numeroImporte = Number(valor);
+    if (!Number.isFinite(numeroImporte)) throw new ErrorHTTP(400, `El filtro ${nombre} no es válido.`);
+    return numeroImporte;
+  };
+  const cantidad = importe('cantidad');
+  const montoMinimo = importe('montoMinimo');
+  const montoMaximo = importe('montoMaximo');
+  return {
+    ...(parametros.has('fechaDesde') ? { fechaDesde: parametros.get('fechaDesde') ?? '' } : {}),
+    ...(parametros.has('fechaHasta') ? { fechaHasta: parametros.get('fechaHasta') ?? '' } : {}),
+    ...(montoMinimo !== undefined ? { montoMinimo } : {}),
+    ...(montoMaximo !== undefined ? { montoMaximo } : {}),
+    ...(parametros.has('producto') ? { producto: parametros.get('producto') ?? '' } : {}),
+    ...(cantidad !== undefined ? { cantidad } : {}),
+  };
 }
 
 function cadena(valor: unknown): string {
@@ -183,13 +205,14 @@ export function crearServidor(opciones: OpcionesServidor) {
             return json(respuesta, await negocio.reporteVentas.generar(
               ruta.searchParams.get('desde') ?? '',
               ruta.searchParams.get('hasta') ?? '',
+              filtrosVentas(ruta.searchParams),
             ));
           }
           const ventaPedido=ruta.pathname.match(/^\/api\/personal\/ventas\/pedido\/(\d+)$/);
           const ventaRuta=ruta.pathname.match(/^\/api\/personal\/ventas(?:\/(\d+))?$/);
           if(ventaPedido||ventaRuta){const control=negocio.ventas;
             if(metodo==='GET'&&ventaPedido)return json(respuesta,await control.porPedido(Number(ventaPedido[1])));
-            if(metodo==='GET'&&ventaRuta)return json(respuesta,ventaRuta[1]?await control.obtener(Number(ventaRuta[1])):await control.listar(Number(ruta.searchParams.get('desde')??0)));
+            if(metodo==='GET'&&ventaRuta)return json(respuesta,ventaRuta[1]?await control.obtener(Number(ventaRuta[1])):await control.listar(Number(ruta.searchParams.get('desde')??0),filtrosVentas(ruta.searchParams)));
             if(metodo==='POST'&&ventaRuta&&!ventaRuta[1])return json(respuesta,await control.registrar(await cuerpo(peticion) as unknown as VentaNueva),201);
           }
           const compraRuta=ruta.pathname.match(/^\/api\/personal\/compras(?:\/(\d+))?$/);

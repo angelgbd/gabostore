@@ -5,8 +5,8 @@ import { ControlReporteVentas, type DatosReporteVentas, type VentaReporte } from
 test('reporte de ventas convierte días completos de Hermosillo y calcula resumen por método', async () => {
   let periodo: [string, string] | undefined;
   const registros: VentaReporte[] = [
-    { id: 20, fecha: '2026-12-01T08:00:00.000Z', pedidoId: null, metodoPago: 'EFECTIVO', unidades: 2, total: 149.9 },
-    { id: 19, fecha: '2026-12-02T06:59:59.999Z', pedidoId: 4, metodoPago: 'TRANSFERENCIA', unidades: 1, total: 20.1 },
+    { id: 20, fecha: '2026-12-01T08:00:00.000Z', pedidoId: null, metodoPago: 'EFECTIVO', unidades: 2, total: 149.9, items: [] },
+    { id: 19, fecha: '2026-12-02T06:59:59.999Z', pedidoId: 4, metodoPago: 'TRANSFERENCIA', unidades: 1, total: 20.1, items: [] },
   ];
   const datos: DatosReporteVentas = { consultarPeriodo: async (desde, hasta) => { periodo = [desde, hasta]; return registros; } };
 
@@ -46,4 +46,28 @@ test('reporte vacío conserva métricas en cero', async () => {
   assert.equal(reporte.importeTotal, 0);
   assert.equal(reporte.ticketPromedio, 0);
   assert.deepEqual(reporte.porMetodoPago, []);
+});
+
+test('reporte filtra por monto mínimo y máximo y pasa artículo y cantidad al repositorio', async () => {
+  let filtrosRecibidos: unknown;
+  const datos: DatosReporteVentas = {
+    consultarPeriodo: async (_desde, _hasta, filtros) => {
+      filtrosRecibidos = filtros;
+      return [
+        { id: 1, fecha: '2026-12-01T12:00:00Z', pedidoId: null, metodoPago: 'EFECTIVO', unidades: 1, total: 50, items: [] },
+        { id: 2, fecha: '2026-12-01T12:30:00Z', pedidoId: null, metodoPago: 'EFECTIVO', unidades: 2, total: 100, items: [] },
+        { id: 3, fecha: '2026-12-01T13:00:00Z', pedidoId: null, metodoPago: 'TRANSFERENCIA', unidades: 3, total: 150, items: [] },
+      ];
+    },
+  };
+
+  const reporte = await new ControlReporteVentas(datos).generar('2026-12-01', '2026-12-01', {
+    montoMinimo: 75, montoMaximo: 125, producto: 'Camisa', cantidad: 2,
+  });
+
+  assert.deepEqual(filtrosRecibidos, { montoMinimo: 75, montoMaximo: 125, producto: 'Camisa', cantidad: 2 });
+  assert.equal(reporte.totalVentas, 1);
+  assert.equal(reporte.importeTotal, 100);
+  assert.deepEqual(reporte.registros.map(v => v.id), [2]);
+  await assert.rejects(new ControlReporteVentas(datos).generar('2026-12-01', '2026-12-01', { montoMinimo: 200, montoMaximo: 100 }));
 });

@@ -5,6 +5,7 @@ import { crearServidor } from '../src/servidor/aplicacion.js';
 import type { Database } from '../src/database.types.js';
 
 const uid = '00000000-0000-4000-8000-000000000001';
+let falloCrear = false;
 const fila = { id: 8, nombre: 'Camisa', categoria: 'Ropa', precio_base: 100, fotografia: '', sobre_pedido: false,
   variantes: [{ id: 9, articulo_id: 8, talla_medida: 'Única', existencia: 3 }] };
 const subidas: string[] = [];
@@ -16,6 +17,7 @@ const servidor = crearServidor({ url: 'https://prueba.supabase.co', clavePublica
         app_metadata: headers.get('Authorization') === 'Bearer empleado' ? { rol: 'EMPLEADO' } : {} });
       const datos = typeof opciones?.body === 'string' ? JSON.parse(opciones.body) as Record<string, unknown> : {};
       if (url.pathname.endsWith('/rpc/crear_articulo')) {
+        if (falloCrear) return Response.json({ message: 'fallo simulado al guardar', code: 'XX000', details: '' }, { status: 400 });
         Object.assign(fila, { nombre: datos.p_nombre, categoria: datos.p_categoria, precio_base: datos.p_precio_base });
         return Response.json(8);
       }
@@ -71,6 +73,16 @@ test('empleado crea, edita y ajusta existencias mediante la API, con validación
   assert.equal((await api('catalogo/8/variantes/9/existencias', 'POST', { cambio: -99 })).status, 400);
   const stock = await api('catalogo/8/variantes/9/existencias', 'POST', { cambio: 2 });
   assert.equal((await stock.json() as { existenciaTotal: number }).existenciaTotal, 5);
+});
+
+test('un error de guardado no devuelve un artículo como si se hubiera creado', async () => {
+  falloCrear = true;
+  try {
+    const respuestaError = await api('catalogo', 'POST', { nombre: 'Fallido', categoria: 'Ropa', precioBase: 10,
+      variantes: [{ tallaMedida: 'Única', existencia: 1 }] });
+    assert.equal(respuestaError.status, 400);
+    assert.match((await respuestaError.json() as { error: string }).error, /fallo simulado al guardar/);
+  } finally { falloCrear = false; }
 });
 
 test('listado devuelve 20 resúmenes, importes exactos y señal de siguiente página', async () => {

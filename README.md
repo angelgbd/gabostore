@@ -16,8 +16,10 @@ Implementación con **Supabase/PostgreSQL, TypeScript y React**. Conserva los tr
 - Selección pública local sin datos de contacto. La vista previa no escribe; la acción final registra un pedido pendiente antes de abrir WhatsApp.
 - Permisos de acceso para el personal y protección de datos de clientes, carritos y pedidos.
 - Ajustes atómicos de existencias, validaciones y errores identificables.
+- Ventas directas y desde pedidos, en pasos separados; el pedido web descuenta stock al registrarse y su venta no lo vuelve a descontar.
+- Historial de ventas filtrable por periodo, con desglose por artículo y descarga PDF o CSV.
 
-La capa de negocio implementa `ControlCatalogo`, `ControlCarrito`, `ControlGeneracionPedido`, `ControlPedidoPublico` y `SolicitudConsulta`. El público registra al abrir WhatsApp; el personal consulta y confirma pedidos. La identidad oscura usa acentos rojos y se adapta a móvil y escritorio. El Release 1 añade administración de usuarios, categorías y proveedores, bajas lógicas y variantes, compras por lote y ventas con pago completo registrado manualmente. Reservas, tarifas/envíos, devoluciones y reportes específicos quedan para Release 2. Consulta la [guía de Release 1](docs/RELEASE1.md).
+La capa de negocio implementa `ControlCatalogo`, `ControlCarrito`, `ControlGeneracionPedido`, `ControlPedidoPublico` y `SolicitudConsulta`. El público registra al abrir WhatsApp; el personal consulta, confirma y vende pedidos. La identidad oscura usa acentos rojos y se adapta a móvil y escritorio. El Release 1 incluye administración, compras por lote, ventas con pago confirmado manualmente y reporte histórico por periodo. Apartados comerciales, tarifas/envíos, devoluciones y reportes específicos de existencias quedan para Release 2. Consulta la [guía de Release 1](docs/RELEASE1.md).
 
 ## Ejecutar la aplicación web
 
@@ -197,7 +199,7 @@ Las consultas individuales devuelven `null` si el registro no existe o no es vis
 - Las fechas se guardan como `timestamptz` y se entregan como cadenas ISO 8601.
 - No se permite borrar artículos, variantes o clientes desde los repositorios. La rutina privada de Cron elimina únicamente nuevos pedidos públicos pendientes vencidos y sus carritos. El resto del historial se conserva.
 - La fotografía se almacena como URL. La web carga JPEG, PNG o WebP de hasta 5 MiB en el bucket público `catalogo`; las cargas requieren rol ADMIN o EMPLEADO y utilizan rutas nuevas para cada archivo.
-- Crear un carrito o pedido pendiente **no reserva ni descuenta stock y no registra un pago**. La capa de control no debe tratar esta operación como una venta.
+- Los pedidos internos pendientes no descuentan stock ni registran un pago. Registrar un pedido web pendiente descuenta sus existencias atómicamente; al registrar su venta no se descuentan por segunda vez. Si vence sin venderse, la limpieza devuelve las unidades al inventario.
 
 El modelo final no incluye anticipos, `APARTADO`, `PAGADO`, reservas de 48 horas, ventas, devoluciones, `activo` ni `requiereConsulta`. Las reglas del documento que dependen de esos datos no quedan implementadas en este esquema simplificado. Para incorporarlas después se necesitaría una ampliación explícita del modelo; `CONFIRMADO` no se interpreta automáticamente como un pago.
 

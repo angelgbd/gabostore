@@ -1,12 +1,21 @@
 import { ErrorNegocio } from './ErrorNegocio.js';
+import { validarFiltrosVentas, type FiltrosVentas } from './FiltrosVentas.js';
 
 export interface VentaReporte {
   id: number;
   fecha: string;
   pedidoId: number | null;
   metodoPago: string;
+  referenciaPago?: string;
   unidades: number;
   total: number;
+  items: {
+    nombre: string;
+    tallaMedida: string;
+    cantidad: number;
+    precioUnitario: number;
+    subtotal: number;
+  }[];
 }
 
 export interface TotalMetodoPago {
@@ -27,7 +36,7 @@ export interface ReporteVentas {
 }
 
 export interface DatosReporteVentas {
-  consultarPeriodo(desdeUtc: string, hastaUtcExclusivo: string): Promise<VentaReporte[]>;
+  consultarPeriodo(desdeUtc: string, hastaUtcExclusivo: string, filtros?: Pick<FiltrosVentas, 'montoMinimo' | 'montoMaximo' | 'producto' | 'cantidad'>): Promise<VentaReporte[]>;
 }
 
 const zonaReporte = 'America/Hermosillo';
@@ -64,7 +73,7 @@ function dineroCentavos(valor: number): number {
 export class ControlReporteVentas {
   constructor(private readonly datos: DatosReporteVentas) {}
 
-  async generar(desde: string, hasta: string): Promise<ReporteVentas> {
+  async generar(desde: string, hasta: string, filtros: Pick<FiltrosVentas, 'montoMinimo' | 'montoMaximo' | 'producto' | 'cantidad'> = {}): Promise<ReporteVentas> {
     const inicioLocal = fechaValida(desde);
     const finLocal = fechaValida(hasta);
     const diasIncluidos = (finLocal - inicioLocal) / milisegundosDia + 1;
@@ -72,10 +81,15 @@ export class ControlReporteVentas {
     if (diasIncluidos > 366) throw new ErrorNegocio('El periodo del reporte no puede superar 366 días.');
 
     const finExclusivoLocal = finLocal + milisegundosDia;
-    const registros = await this.datos.consultarPeriodo(
+    const filtrosValidados = validarFiltrosVentas({ ...filtros, fechaDesde: desde, fechaHasta: hasta });
+    const registrosConsultados = await this.datos.consultarPeriodo(
       medianocheUtc(inicioLocal),
       medianocheUtc(finExclusivoLocal),
+      filtros,
     );
+    const registros = registrosConsultados.filter(venta =>
+      (filtrosValidados.montoMinimo === undefined || venta.total >= filtrosValidados.montoMinimo)
+      && (filtrosValidados.montoMaximo === undefined || venta.total <= filtrosValidados.montoMaximo));
     const importeCentavos = registros.reduce((suma, venta) => suma + dineroCentavos(venta.total), 0);
     const unidadesVendidas = registros.reduce((suma, venta) => suma + venta.unidades, 0);
     const porMetodo = new Map<string, { ventas: number; centavos: number }>();

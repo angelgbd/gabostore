@@ -83,9 +83,9 @@ function FormularioProducto({ token, articulo }: { token: string; articulo: Arti
     <div className="titulo-pagina"><div><h1>{articulo ? 'Editar producto' : 'Nuevo producto'}</h1><p>{articulo ? 'Actualiza la ficha y ajusta las existencias de cada variante.' : 'Registra un artículo con sus variantes y existencias iniciales.'}</p></div></div>
     <form className="editor-producto" onSubmit={e => { void guardar(e); }} aria-busy={Boolean(fase)}>
       <fieldset className="ficha-producto" disabled={ocupado}><legend className="sr-only">Datos del producto</legend>
-        <div className="campos-producto"><label className="campo-ancho">Nombre<input value={nombre} required onChange={e => setNombre(e.target.value)}/></label>
+        <div className="campos-producto"><label className="campo-ancho">Nombre<input value={nombre} required maxLength={120} onChange={e => setNombre(e.target.value)}/></label>
           <label>Categoría<select value={categoria} required disabled={cargandoCategorias} onChange={e=>setCategoria(e.target.value)}><option value="">Seleccionar categoría</option>{categorias.map(c=><option key={c.id} value={c.nombre} disabled={!c.activo&&c.nombre!==articulo?.categoria}>{c.nombre}{!c.activo?' (inactiva)':''}</option>)}</select></label>
-          <label>Precio base · MXN<input type="number" min="0" step="0.01" required value={precio} onChange={e => setPrecio(e.target.value)}/></label>
+          <label>Precio base · MXN<input type="number" min="0.01" max="99999999.99" step="0.01" required value={precio} onChange={e => setPrecio(e.target.value)}/></label>
           <label className="check-producto campo-ancho"><input type="checkbox" checked={sobrePedido} onChange={e => setSobrePedido(e.target.checked)}/><span>Artículo sobre pedido</span></label>
           {articulo&&<label className="check-producto campo-ancho"><input type="checkbox" checked={activo} onChange={e=>setActivo(e.target.checked)}/><span>Artículo activo · desmarcar da de baja sin borrar historial</span></label>}
         </div>

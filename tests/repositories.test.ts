@@ -100,10 +100,29 @@ test('errores de base de datos se propagan sin devolver éxitos vacíos', async 
     (error: unknown) => error instanceof ErrorDatos && error.codigo === '55000');
 });
 
+test('duplicado de artículo devuelve un conflicto entendible para alta y edición', async () => {
+  const responder = () => respuesta({
+    code: '23505', message: 'duplicate key value violates unique constraint "articulos_nombre_normalizado_idx"',
+    details: 'Key already exists.', hint: null,
+  }, 409);
+  const alta = simulacion(responder);
+  await assert.rejects(alta.datos.articulos.crear({ nombre: 'Camisa', categoria: 'Ropa', precioBase: 10,
+    variantes: [{ tallaMedida: 'Única', existencia: 1 }] }),
+  (error: unknown) => error instanceof ErrorDatos && error.codigo === 'CONFLICTO' && error.message === 'Ya existe un artículo con ese nombre.');
+  const edicion = simulacion(responder);
+  await assert.rejects(edicion.datos.articulos.actualizar(1, { nombre: ' CAMISA ' }),
+  (error: unknown) => error instanceof ErrorDatos && error.codigo === 'CONFLICTO' && error.message === 'Ya existe un artículo con ese nombre.');
+});
+
 test('valores inválidos se rechazan antes de enviar una petición', async () => {
   const { datos, peticiones } = simulacion(() => { throw new Error('No debe consultar la red'); });
   const esValidacion = (error: unknown) => error instanceof ErrorDatos && error.codigo === 'VALIDACION';
   await assert.rejects(datos.articulos.crear({ nombre: 'X', categoria: 'Y', precioBase: 0.125 }), esValidacion);
+  await assert.rejects(datos.articulos.crear({ nombre: 'X', categoria: 'Y', precioBase: 0,
+    variantes: [{ tallaMedida: 'Única', existencia: 0 }] }), esValidacion);
+  await assert.rejects(datos.articulos.crear({ nombre: 'x'.repeat(121), categoria: 'Y', precioBase: 10,
+    variantes: [{ tallaMedida: 'Única', existencia: 0 }] }), esValidacion);
+  await assert.rejects(datos.articulos.crear({ nombre: 'X', categoria: 'Y', precioBase: 10, variantes: [] }), esValidacion);
   await assert.rejects(datos.carritos.guardarItem(1, 2, 0), esValidacion);
   await assert.rejects(datos.carritos.abrir(0), esValidacion);
   await assert.rejects(datos.pedidos.obtenerPorId(Number.MAX_SAFE_INTEGER + 1), esValidacion);

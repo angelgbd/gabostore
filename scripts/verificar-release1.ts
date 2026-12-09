@@ -45,7 +45,7 @@ async function main(){
   const carrito=await api<{id:number}>('carritos','POST',{nombre:`DEMO Venta de pedido ${sello}`,telefono:'6620000000'},'empleado');await api(`carritos/${carrito.id}/items`,'POST',{articuloId:articulo.id,varianteId:variante.id,cantidad:1},'empleado');
   const pedido=await api<PedidoDetalle>('pedidos','POST',{carritoId:carrito.id,confirmacionesProveedor:[]},'empleado');await api(`pedidos/${pedido.id}/confirmar`,'POST',{confirmacionesProveedor:[]},'empleado');
   await api(`catalogo/${articulo.id}`,'PATCH',{precioBase:200},'empleado');
-  const ventaPedido=await api<VentaRegistrada>('ventas','POST',{claveSolicitud:crypto.randomUUID(),pedidoId:pedido.id,items:[],importePagado:125,metodoPago:'TRANSFERENCIA',confirmacionesProveedor:[]},'empleado');assert.equal(ventaPedido.total,125);assert.equal(ventaPedido.pedidoId,pedido.id);
+  const ventaPedido=await api<VentaRegistrada>('ventas','POST',{claveSolicitud:crypto.randomUUID(),pedidoId:pedido.id,items:pedido.items.map(item=>({varianteId:item.varianteId,cantidad:item.cantidad})),importePagado:125,metodoPago:'TRANSFERENCIA',referenciaPago:'DEMO-TRX',confirmacionesProveedor:[]},'empleado');assert.equal(ventaPedido.total,125);assert.equal(ventaPedido.pedidoId,pedido.id);
   assert.equal((await api<VentaRegistrada>(`ventas/${venta.id}`)).items[0]?.precioUnitario,125);
   for(const anterior of previos.pedidos){const p=await api<PedidoDetalle>(`pedidos/${anterior.id}`);assert.equal(p.total,anterior.total);}
   console.log(JSON.stringify({compra:compra.id,ventaDirecta:venta.id,ventaDePedido:ventaPedido.id,pedido:pedido.id,reintentosSinDuplicados:true,concurrenciaSinSobreventa:true,historialAnteriorConservado:true}));

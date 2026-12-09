@@ -28,6 +28,7 @@ export function convertirPedido(fila: PedidoRow & { items_pedido: ItemRow[] }): 
   return {
     id: fila.id, clienteId: fila.cliente_id, carritoId: fila.carrito_id,
     estado: fila.estado, fechaCreacion: fila.fecha_creacion, origen: fila.origen as Pedido['origen'], venceEn: fila.vence_en,
+    existenciasReservadas: fila.existencias_reservadas,
     items: fila.items_pedido.map(convertirItem).sort((a, b) => a.varianteId - b.varianteId),
   };
 }
